@@ -7,17 +7,13 @@ const mongoose = require("mongoose");
  */
 exports.createBlog = async (req, res) => {
   try {
-    console.log("Create blog request body:", req.body);
-    console.log("Create blog request file:", req.file);
-    console.log("Create blog request user:", req.user);
-
     if (!req.user?.id) {
-      return res.status(401).json({ message: "Unauthorized" });
+      return res.status(401).json({ success: false, message: "Unauthorized" });
     }
 
     const user = await User.findById(req.user.id);
     if (!user) {
-      return res.status(404).json({ message: "User not found" });
+      return res.status(404).json({ success: false, message: "User not found" });
     }
 
     // Check if file upload failed
@@ -43,17 +39,18 @@ exports.createBlog = async (req, res) => {
       userId: user._id,
     });
 
-    res.status(201).json(blog);
+    res.status(201).json({ success: true, message: "Blog created successfully", data: blog });
   } catch (error) {
     console.error("Create blog error:", error);
 
     if (error.name === "ValidationError") {
       return res.status(400).json({
+        success: false,
         message: Object.values(error.errors).map((e) => e.message),
       });
     }
 
-    res.status(500).json({ message: "Failed to create blog" });
+    res.status(500).json({ success: false, message: "Failed to create blog" });
   }
 };
 
@@ -101,6 +98,7 @@ exports.getAllBlogs = async (req, res) => {
     ]);
 
     res.status(200).json({
+      success: true,
       total,
       page: Number(page),
       pages: Math.ceil(total / limit),
@@ -108,7 +106,7 @@ exports.getAllBlogs = async (req, res) => {
     });
   } catch (error) {
     console.error("Get blogs error:", error);
-    res.status(500).json({ message: "Failed to fetch blogs" });
+    res.status(500).json({ success: false, message: "Failed to fetch blogs" });
   }
 };
 
@@ -118,18 +116,18 @@ exports.getAllBlogs = async (req, res) => {
 exports.getBlogById = async (req, res) => {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
-      return res.status(400).json({ message: "Invalid blog ID" });
+      return res.status(400).json({ success: false, message: "Invalid blog ID" });
     }
 
     const blog = await Blog.findById(req.params.id);
     if (!blog) {
-      return res.status(404).json({ message: "Blog not found" });
+      return res.status(404).json({ success: false, message: "Blog not found" });
     }
 
-    res.status(200).json(blog);
+    res.status(200).json({ success: true, data: blog });
   } catch (error) {
     console.error("Get blog error:", error);
-    res.status(500).json({ message: "Failed to fetch blog" });
+    res.status(500).json({ success: false, message: "Failed to fetch blog" });
   }
 };
 
@@ -139,10 +137,10 @@ exports.getBlogById = async (req, res) => {
 exports.getCategories = async (_req, res) => {
   try {
     const categories = await Blog.distinct("category");
-    res.status(200).json(categories);
+    res.status(200).json({ success: true, data: categories });
   } catch (error) {
     console.error("Get categories error:", error);
-    res.status(500).json({ message: "Failed to fetch categories" });
+    res.status(500).json({ success: false, message: "Failed to fetch categories" });
   }
 };
 
@@ -152,10 +150,10 @@ exports.getCategories = async (_req, res) => {
 exports.getAuthors = async (_req, res) => {
   try {
     const authors = await Blog.distinct("author");
-    res.status(200).json(authors);
+    res.status(200).json({ success: true, data: authors });
   } catch (error) {
     console.error("Get authors error:", error);
-    res.status(500).json({ message: "Failed to fetch authors" });
+    res.status(500).json({ success: false, message: "Failed to fetch authors" });
   }
 };
 
@@ -165,16 +163,16 @@ exports.getAuthors = async (_req, res) => {
 exports.updateBlog = async (req, res) => {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
-      return res.status(400).json({ message: "Invalid blog ID" });
+      return res.status(400).json({ success: false, message: "Invalid blog ID" });
     }
 
     const blog = await Blog.findById(req.params.id);
     if (!blog) {
-      return res.status(404).json({ message: "Blog not found" });
+      return res.status(404).json({ success: false, message: "Blog not found" });
     }
 
     if (blog.userId.toString() !== req.user.id) {
-      return res.status(403).json({ message: "You are not allowed to edit this blog" });
+      return res.status(403).json({ success: false, message: "You are not allowed to edit this blog" });
     }
 
     const updates = { ...req.body };
@@ -189,17 +187,18 @@ exports.updateBlog = async (req, res) => {
       { new: true, runValidators: true }
     );
 
-    res.status(200).json(updated);
+    res.status(200).json({ success: true, message: "Blog updated successfully", data: updated });
   } catch (error) {
     console.error("Update blog error:", error);
 
     if (error.name === "ValidationError") {
       return res.status(400).json({
+        success: false,
         message: Object.values(error.errors).map((e) => e.message),
       });
     }
 
-    res.status(500).json({ message: "Failed to update blog" });
+    res.status(500).json({ success: false, message: "Failed to update blog" });
   }
 };
 
@@ -209,22 +208,22 @@ exports.updateBlog = async (req, res) => {
 exports.deleteBlog = async (req, res) => {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
-      return res.status(400).json({ message: "Invalid blog ID" });
+      return res.status(400).json({ success: false, message: "Invalid blog ID" });
     }
 
     const blog = await Blog.findById(req.params.id);
     if (!blog) {
-      return res.status(404).json({ message: "Blog not found" });
+      return res.status(404).json({ success: false, message: "Blog not found" });
     }
 
     if (blog.userId.toString() !== req.user.id) {
-      return res.status(403).json({ message: "You are not allowed to delete this blog" });
+      return res.status(403).json({ success: false, message: "You are not allowed to delete this blog" });
     }
 
     await blog.deleteOne();
-    res.status(200).json({ message: "Blog deleted successfully" });
+    res.status(200).json({ success: true, message: "Blog deleted successfully" });
   } catch (error) {
     console.error("Delete blog error:", error);
-    res.status(500).json({ message: "Failed to delete blog" });
+    res.status(500).json({ success: false, message: "Failed to delete blog" });
   }
 };
